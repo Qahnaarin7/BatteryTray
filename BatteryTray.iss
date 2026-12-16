@@ -1,7 +1,7 @@
 ﻿#ifndef AppSource
 #define AppSource "dist\BatteryTray.exe"
 #endif
-#define AppVersion "1.1.0"
+#define AppVersion "1.2.0"
 [Setup]
 AppId=BatteryTray.Qahnaarin7
 AppName=BatteryTray

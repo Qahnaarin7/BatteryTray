@@ -2,7 +2,7 @@
 
 Заряд Bluetooth- і USB-пристроїв у треї Windows 10 та 11 x64.
 
-[Завантажити інсталятор](https://github.com/Qahnaarin7/BatteryTray/releases/latest/download/BatteryTray-Setup-1.1.0-x64.exe) · [Портативна версія](https://github.com/Qahnaarin7/BatteryTray/releases/latest/download/BatteryTray.exe) · [Усі релізи](https://github.com/Qahnaarin7/BatteryTray/releases)
+[Завантажити інсталятор](https://github.com/Qahnaarin7/BatteryTray/releases/latest/download/BatteryTray-Setup-1.2.0-x64.exe) · [Портативна версія](https://github.com/Qahnaarin7/BatteryTray/releases/latest/download/BatteryTray.exe) · [Усі релізи](https://github.com/Qahnaarin7/BatteryTray/releases)
 
 ![Значки у світлій і темній темах](tray-themes.png)
 
@@ -12,6 +12,10 @@
 2. Наведіть курсор на значок, щоб переглянути заряд. Лівий клік відкриває панель пристроїв, правий — меню.
 3. Виберіть пристрій і задайте пороги сповіщень. Порожнє поле вимикає відповідний поріг.
 4. За бажанням увімкніть автозапуск і режим «Цифри в треї».
+
+У каталозі 48 значків. Виберіть пристрій і натисніть **Змінити значок**. Наведіть курсор на піктограму, щоб побачити назву. Вибір зберігається окремо для кожного пристрою. Кнопка **Визначати автоматично** повертає автоматичний вибір. Зміна значка не додає підтримки нового протоколу зчитування заряду.
+
+![Каталог значків](icons.png)
 
 Програма зчитує дані локально. Доступність показників залежить від моделі та способу підключення. Окремі рівні заряду навушників і футляра відображаються, якщо пристрій їх передає.
 

@@ -156,6 +156,10 @@ class Dashboard:
         self.hero = tk.Canvas(right, height=px(227), width=1, borderwidth=0, highlightthickness=0)
         self.hero.grid(row=0, column=0, sticky="ew", pady=(0, px(10)))
         self.hero.bind("<Configure>", self.draw_hero)
+        self.choose_icon = ttk.Button(self.hero, text="Змінити значок", cursor="hand2", command=self.pick_icon)
+        self.hero.tag_bind("device_icon", "<Button-1>", self.pick_icon)
+        self.hero.tag_bind("device_icon", "<Enter>", lambda _: self.hero.configure(cursor="hand2"))
+        self.hero.tag_bind("device_icon", "<Leave>", lambda _: self.hero.configure(cursor=""))
         self.controls = Card(right, (11, 9), px)
         self.controls.grid(row=1, column=0, sticky="nsew")
         detail = self.controls.inner
@@ -292,6 +296,60 @@ class Dashboard:
             self.digits.set(self.app.digits)
             self.message.set("Не вдалося змінити вигляд значків.")
 
+    def pick_icon(self, _=None):
+        device = self.hero_device
+        if not device:
+            return
+        root = self.root
+        win = tk.Toplevel(root)
+        win.withdraw()
+        win.title("Значок · " + device.name)
+        win.transient(root)
+        win.resizable(False, False)
+        win.bind("<Escape>", lambda e: win.destroy())
+        win.configure(background=self.palette["background"])
+        win.images = []
+        caption = tk.StringVar(win, value="Вибери тип пристрою")
+        ttk.Label(win,textvariable=caption).grid(row=0,column=0,columnspan=8,pady=self.px(9))
+        def choose(kind):
+            try:
+                self.app.set_device_kind(device.identity,kind)
+            except OSError:
+                caption.set("Не вдалося зберегти значок")
+                return
+            win.destroy()
+            self.message.set("Значок змінено" if kind else "Автовизначення ввімкнено")
+        current = self.app.overrides.get(device.identity)
+        side = min(self.px(55), (win.winfo_screenheight()-self.px(148))//6,
+                   (win.winfo_screenwidth()-self.px(30))//8)
+        size = max(12,round(side*.49))
+        selected = None
+        for i,(kind,title) in enumerate(self.types.items()):
+            active = kind == current
+            color = ("#102337" if self.palette["dark"] else "#ffffff") if active else self.palette["text"]
+            icon = ImageTk.PhotoImage(self.glyph(kind,color,width=size,height=size),master=root)
+            win.images.append(icon)
+            button = ttk.Button(win,image=icon,style="Accent.TButton" if active else "Header.TButton",
+                                cursor="hand2",command=lambda k=kind: choose(k),padding=0)
+            button.grid(row=1+i//8,column=i%8,padx=2,pady=2,sticky="nsew")
+            win.columnconfigure(i%8,minsize=side)
+            win.rowconfigure(1+i//8,minsize=side)
+            for event in ("<Enter>","<FocusIn>"):
+                button.bind(event,lambda e,t=title: caption.set(t))
+            if active:
+                selected = button
+        auto = ttk.Button(win,text="Визначати автоматично",command=lambda:choose(None),
+                          style="Header.TButton" if current else "Accent.TButton")
+        auto.grid(row=2+(len(self.types)-1)//8,column=0,columnspan=8,pady=self.px(10))
+        win.update_idletasks()
+        w,h = win.winfo_reqwidth(),win.winfo_reqheight()
+        x = root.winfo_rootx()+(root.winfo_width()-w)//2
+        y = root.winfo_rooty()+(root.winfo_height()-h)//2
+        win.geometry(f"+{max(0,x)}+{max(0,y)}")
+        win.deiconify()
+        win.grab_set()
+        (selected or auto).focus_set()
+
     def draw_hero(self, _=None):
         c, px, p = self.hero, self.px, self.palette
         w,h = c.winfo_width(),c.winfo_height()
@@ -321,7 +379,8 @@ class Dashboard:
         room=w-3*left-ring
         glyph=self.glyph(device.kind,color,width=px(42),height=px(35))
         self.hero_image=ImageTk.PhotoImage(glyph,master=self.root)
-        c.create_image(left,px(42),image=self.hero_image,anchor="w")
+        c.create_image(left,px(42),image=self.hero_image,anchor="w",tags="device_icon")
+        c.create_window(left+px(51),px(42),window=self.choose_icon,anchor="w",width=min(room-px(49),px(139)))
         label(left,88,self.name.get(),20,"text",True,limit=room)
         label(left,117,self.device_type.get(),14,"muted",limit=room)
         label(left,141,self.connection.get(),13,"muted",limit=room)
@@ -434,7 +493,7 @@ class Dashboard:
             self.components.set("")
         else:
             self.name.set(device.name)
-            self.device_type.set(self.types[device.kind] + ("" if device.connected else " · від’єднано"))
+            self.device_type.set(self.types.get(device.kind, "Пристрій") + ("" if device.connected else " · від’єднано"))
             self.connection.set(self.connection_label(device))
             self.level.set(f"{device.level}%" if device.level is not None else "—")
             parts = "    ".join(f"{name.capitalize()} {level}%" + (" ↑" if charging else "")

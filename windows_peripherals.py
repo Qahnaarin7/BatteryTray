@@ -12,6 +12,7 @@ import winrt.windows.devices.power
 from winrt.windows.gaming.input import RawGameController
 from winrt.windows.system.power import BatteryStatus
 
+from device_icons import hint
 from bluetooth_battery import Device, PropertyKey, classify, present_device_ids
 
 LOG = logging.getLogger(__name__)
@@ -169,7 +170,7 @@ def standard_hid_devices(excluded):
         key = (vendor, product, node.get("serial_number") or name)
         identity = f"usb:{vendor:04X}:{product:04X}:{key[2]}"
         if receiver and key not in devices:
-            devices[key] = Device(receiver, "usb", "USB", True,
+            devices[key] = Device(receiver, hint(receiver) or "usb", "USB", True,
                                   detail="заряд недоступний", identity=identity, usb_receiver=True)
         path = node["path"].decode("utf-8")
         handle = kernel.CreateFileW(path, 0, 3, None, 3, 0, None)
@@ -188,8 +189,9 @@ def standard_hid_devices(excluded):
         if level is None:
             continue
         kind = {
-            (1, 2): "mouse", (1, 4): "controller", (1, 5): "controller",
-            (1, 6): "keyboard", (0x84, 4): "power",
+            (1, 2): "mouse", (1, 4): "joystick", (1, 5): "controller",
+            (1, 6): "keyboard", (0x84, 4): "ups",
+            (13, 2): "pen", (13, 5): "touchpad", (13, 1): "tablet",
         }.get((node["usage_page"], node["usage"]))
         if kind is None:
             kind = classify(name, (), None, None, None, None)
@@ -204,7 +206,7 @@ def standard_hid_devices(excluded):
     for hardware, attached in receivers.items():
         if hardware not in seen_receivers:
             for name, instance in attached:
-                devices[instance] = Device(name, "usb", "USB", True, identity=f"pnp:{instance}",
+                devices[instance] = Device(name, hint(name) or "usb", "USB", True, identity=f"pnp:{instance}",
                                            usb_receiver=True)
     return list(devices.values())
 

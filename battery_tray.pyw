@@ -1,6 +1,8 @@
 """Windows notification area monitor for wireless accessories."""
 
 import asyncio
+import json
+from device_icons import DEVICE_TYPES, extra_glyph
 import ctypes as ct
 import logging
 import math
@@ -30,18 +32,6 @@ LOG = logging.getLogger(__name__)
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 SETTINGS_KEY = r"Software\BatteryTray"
 STARTUP_VALUE = "BatteryTray"
-DEVICE_TYPES = {
-    "mouse": "Миша",
-    "keyboard": "Клавіатура",
-    "headphones": "Навушники",
-    "speaker": "Колонка",
-    "controller": "Геймпад",
-    "phone": "Телефон",
-    "watch": "Годинник",
-    "bluetooth": "Bluetooth-пристрій",
-    "power": "Джерело живлення",
-    "usb": "USB-пристрій",
-}
 XENTA_PRODUCTS = {0xFA60, 0xFA65, 0xFA55, 0xFA61, 0x2155}
 # Scales differ between firmware families even on receivers with the same USB ID.
 XENTA_MODELS = {
@@ -177,7 +167,7 @@ def describe(device):
             f"{name} {level}%" + (" (заряджається)" if charging else "")
             for name, level, charging in device.batteries
         )
-    return f"{device.name} · {DEVICE_TYPES[device.kind]} · {connection_label(device)} · {reading}"
+    return f"{device.name} · {DEVICE_TYPES.get(device.kind, 'Пристрій')} · {connection_label(device)} · {reading}"
 
 
 def draw_device_type(draw, kind, ink, scale):
@@ -257,6 +247,8 @@ def transport_accent(mark, ink):
 
 
 def make_device_glyph(kind, accent, width=54, height=36):
+    if kind not in {"mouse","headphones","keyboard","controller","speaker","phone","watch","bluetooth","power","usb"}:
+        return extra_glyph(kind, accent, width, height)
     scale = max(4, math.ceil(max(width, height) / 28) * 3)
     glyph = Image.new("RGBA", (64 * scale, 38 * scale))
     draw_device_type(ImageDraw.Draw(glyph), kind, accent, scale)
@@ -424,6 +416,14 @@ class App:
             self.digits = False
             self.selected = ""
             stored_alerts = ""
+        self.detected = None
+        self.overrides = {}
+        try:
+            saved = json.loads(read_setting(SETTINGS_KEY, "DeviceIcons") or "{}")
+            if isinstance(saved, dict):
+                self.overrides = {k:v for k,v in saved.items() if isinstance(v,str) and v in DEVICE_TYPES}
+        except (ValueError, OSError):
+            pass
         self.alerts = BatteryAlerts(stored_alerts)
         self.icon = DeviceTray(make_icon(ink=self.ink), self.menu(), self.refresh_theme)
 
@@ -465,6 +465,24 @@ class App:
             self.alerts.set_thresholds(identity, values, save)
             self.update_indicator(self.icon, self.devices or ())
         self.wake.set()
+
+    def display_devices(self):
+        return tuple(replace(item, kind=self.overrides[item.identity])
+                     if item.identity in self.overrides else item for item in self.detected or ())
+
+    def set_device_kind(self, identity, kind):
+        with self.lock:
+            updated = self.overrides.copy()
+            if kind is None:
+                updated.pop(identity, None)
+            elif kind in DEVICE_TYPES:
+                updated[identity] = kind
+            else:
+                raise ValueError(kind)
+            write_setting(SETTINGS_KEY, "DeviceIcons", json.dumps(updated) if updated else "")
+            self.overrides = updated
+            self.devices = self.display_devices()
+            self.update_indicator(self.icon, self.devices)
 
     def set_digits(self, enabled):
         with self.lock:
@@ -523,6 +541,8 @@ class App:
                 break
             with self.lock:
                 ink = tray_ink()
+                self.detected = devices
+                devices = self.display_devices()
                 if devices != self.devices or ink != self.ink:
                     self.devices = devices
                     self.ink = ink

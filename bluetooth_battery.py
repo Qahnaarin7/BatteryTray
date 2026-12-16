@@ -1,6 +1,7 @@
 """Read paired Bluetooth accessories through Windows and GATT Battery Service."""
 
 import asyncio
+from device_icons import classify
 import ctypes as ct
 import logging
 import socket
@@ -43,54 +44,6 @@ class Device:
     batteries: tuple[tuple[str, int, bool], ...] = ()
     identity: str = ""
     usb_receiver: bool = False
-
-
-def classify(name, categories, appearance, subcategory, major, minor):
-    categories = " ".join(categories).casefold()
-    for token, kind in (
-        ("mouse", "mouse"), ("keyboard", "keyboard"), ("gaming", "controller"),
-        ("gamepad", "controller"), ("controller", "controller"),
-        ("headphone", "headphones"), ("headset", "headphones"), ("earbud", "headphones"),
-        ("speaker", "speaker"), ("phone", "phone"), ("watch", "watch"),
-    ):
-        if token in categories:
-            return kind
-    if appearance == 15:
-        kind = {1: "keyboard", 2: "mouse", 3: "controller", 4: "controller"}.get(subcategory)
-        if kind:
-            return kind
-    if appearance == 0x21 and subcategory in (1, 2, 3, 4, 5):
-        return "speaker"
-    if appearance in (0x25, 0x29):
-        return "headphones"
-    if appearance in (1, 3):
-        return {1: "phone", 3: "watch"}[appearance]
-    if major == 5 and minor is not None:
-        if minor & 0x20:
-            return "mouse"
-        if minor & 0x10:
-            return "keyboard"
-        if (minor & 0x0F) in (1, 2):
-            return "controller"
-    if major == 4:
-        if minor == 5:
-            return "speaker"
-        if minor in (1, 2, 6):
-            return "headphones"
-    if major == 2:
-        return "phone"
-    name = name.casefold()
-    for tokens, kind in (
-        (("mouse", "basilisk", "миша", "мишка"), "mouse"),
-        (("keyboard", "клавіатур"), "keyboard"),
-        (("gamepad", "controller", "контролер", "dualsense"), "controller"),
-        (("buds", "headphones", "headset", "навушники"), "headphones"),
-        (("speaker", "колонка"), "speaker"),
-        (("watch", "годинник"), "watch"),
-    ):
-        if any(token in name for token in tokens):
-            return kind
-    return "bluetooth"
 
 
 class PropertyKey(ct.Structure):
